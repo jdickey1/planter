@@ -5,6 +5,11 @@ import Link from "next/link";
 import { getCategories, getPublishedListings } from "@/lib/listings";
 
 export const revalidate = 300;
+// An empty list is what lets `revalidate` cache these on-demand pages;
+// without it Next renders them on every request.
+export function generateStaticParams() {
+  return [];
+}
 const readCategories = cache(getCategories);
 const readListings = cache((category: string) => getPublishedListings({ category }));
 type Props = { params: Promise<{ category: string }> };

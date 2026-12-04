@@ -6,6 +6,11 @@ import { getBusinessProfileBySlug } from "@/lib/listings";
 import ListingViewTracker from "@/components/ListingViewTracker";
 
 export const revalidate = 300;
+// An empty list is what lets `revalidate` cache these on-demand pages;
+// without it Next renders them on every request.
+export function generateStaticParams() {
+  return [];
+}
 const readProfile = cache(getBusinessProfileBySlug);
 type Props = { params: Promise<{ slug: string }> };
 
