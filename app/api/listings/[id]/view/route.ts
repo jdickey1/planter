@@ -18,7 +18,6 @@ export async function POST(
       return NextResponse.json({ error: "Invalid listing ID" }, { status: 400 });
     }
 
-    // Increment views only for public listings.
     const updated = await query(
       `UPDATE listings SET view_count = view_count + 1 WHERE id = $1 AND is_published = true RETURNING id`,
       [listingId]
