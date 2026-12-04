@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { getBusinessProfileBySlug } from "@/lib/listings";
-import ListingViewTracker from "./listing-view-tracker";
+import ListingViewTracker from "@/components/ListingViewTracker";
 
 export const revalidate = 300;
 const readProfile = cache(getBusinessProfileBySlug);
