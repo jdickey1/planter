@@ -1,136 +1,63 @@
-"use client";
-
-import { useEffect, useState } from "react";
-import { useParams } from "next/navigation";
+import { cache } from "react";
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import Link from "next/link";
+import { getBusinessProfileBySlug } from "@/lib/listings";
+import ListingViewTracker from "@/components/ListingViewTracker";
 
-interface Business {
-  id: number;
-  name: string;
-  website_url: string;
-  email: string;
-  phone: string;
-  description_short: string;
-  description_long: string;
-  logo_url: string;
-  address_line1: string;
-  address_line2: string;
-  city: string;
-  state: string;
-  postal_code: string;
-  country: string;
-  social_facebook: string;
-  social_twitter: string;
-  social_linkedin: string;
-  social_instagram: string;
-  target_anchor_text: string | null;
+export const revalidate = 300;
+// An empty list is what lets `revalidate` cache these on-demand pages;
+// without it Next renders them on every request.
+export function generateStaticParams() {
+  return [];
+}
+const readProfile = cache(getBusinessProfileBySlug);
+type Props = { params: Promise<{ slug: string }> };
+
+async function requireProfile(slug: string) {
+  const listing = await readProfile(slug);
+  if (!listing) notFound();
+  return listing;
 }
 
-interface Listing {
-  id: number;
-  slug: string;
-  is_dofollow: boolean;
-  view_count: number;
-  industries: string[];
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { slug } = await params;
+  const listing = await requireProfile(slug);
+  const title = `${listing.business_name} | LinkPlanter`;
+  const description = listing.business_description_short || listing.business_description_long || undefined;
+  const url = `/business/${listing.slug}`;
+  return {
+    title, description,
+    alternates: { canonical: url },
+    openGraph: { title, description, url, type: "website" },
+    twitter: { card: "summary_large_image", title, description },
+  };
 }
 
-export default function BusinessProfilePage() {
-  const params = useParams();
-  const slug = params.slug as string;
-
-  const [listing, setListing] = useState<Listing | null>(null);
-  const [business, setBusiness] = useState<Business | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-
-  useEffect(() => {
-    async function loadBusinessProfile() {
-      try {
-        // In a real implementation, you'd have an API endpoint for this
-        // For now, we'll create a placeholder
-        const res = await fetch(`/api/listings?slug=${slug}`);
-        if (!res.ok) {
-          setError("Business not found");
-          return;
-        }
-        const data = await res.json();
-
-        if (data.listings && data.listings.length > 0) {
-          const listingData = data.listings[0];
-          setListing({
-            id: listingData.id,
-            slug: listingData.slug,
-            is_dofollow: listingData.is_dofollow,
-            view_count: listingData.view_count,
-            industries: listingData.industries || []
-          });
-
-          setBusiness({
-            id: listingData.business_id,
-            name: listingData.business_name,
-            website_url: listingData.business_website_url,
-            email: "",
-            phone: "",
-            description_short: listingData.business_description_short,
-            description_long: "",
-            logo_url: listingData.business_logo_url,
-            address_line1: "",
-            address_line2: "",
-            city: listingData.business_city,
-            state: listingData.business_state,
-            postal_code: "",
-            country: "",
-            social_facebook: "",
-            social_twitter: "",
-            social_linkedin: "",
-            social_instagram: "",
-            target_anchor_text: listingData.target_anchor_text
-          });
-
-          // Increment view count
-          await fetch(`/api/listings/${listingData.id}/view`, { method: "POST" });
-        } else {
-          setError("Business not found");
-        }
-      } catch {
-        setError("Something went wrong");
-      } finally {
-        setLoading(false);
-      }
-    }
-    loadBusinessProfile();
-  }, [slug]);
-
-  if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center" style={{ background: "#f8fafc" }}>
-        <div className="animate-pulse text-slate-600">Loading...</div>
-      </div>
-    );
-  }
-
-  if (error || !business || !listing) {
-    return (
-      <div className="min-h-screen flex items-center justify-center" style={{ background: "#f8fafc" }}>
-        <div className="text-center">
-          <h1 className="text-2xl font-bold text-slate-900 mb-4">Business Not Found</h1>
-          <p className="text-slate-600 mb-6">The business you're looking for doesn't exist or has been removed.</p>
-          <Link
-            href="/directory/all"
-            className="inline-block px-6 py-3 bg-[#22C55E] text-white rounded-lg hover:bg-[#16a34a] no-underline"
-          >
-            Browse Directory
-          </Link>
-        </div>
-      </div>
-    );
-  }
+export default async function BusinessProfilePage({ params }: Props) {
+  const { slug } = await params;
+  const listing = await requireProfile(slug);
+  const business = {
+    name: listing.business_name,
+    website_url: listing.business_website_url,
+    description_short: listing.business_description_short,
+    description_long: listing.business_description_long,
+    logo_url: listing.business_logo_url,
+    city: listing.business_city,
+    state: listing.business_state,
+    target_anchor_text: listing.target_anchor_text,
+    social_facebook: listing.social_facebook,
+    social_twitter: listing.social_twitter,
+    social_linkedin: listing.social_linkedin,
+    social_instagram: listing.social_instagram,
+  };
 
   // Use optimized anchor text or fallback to business name
   const linkText = business.target_anchor_text || business.name;
 
   return (
     <div className="min-h-screen" style={{ background: "#f8fafc" }}>
+      <ListingViewTracker key={listing.id} listingId={listing.id} />
       {/* Header */}
       <header className="bg-white border-b border-slate-200">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex items-center justify-between">

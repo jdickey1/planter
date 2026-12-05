@@ -14,7 +14,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "tsx --experimental-test-module-mocks --test app/api/businesses/autofill/route.test.ts"
+    "test": "tsx --experimental-test-module-mocks --test app/api/businesses/autofill/route.test.ts lib/listings.test.ts app/api/listings/[id]/view/route.test.ts app/discovery.test.ts app/api/businesses/route.test.ts"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

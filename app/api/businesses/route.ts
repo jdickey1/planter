@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { getSession } from "@/lib/auth";
-import { query, queryOne } from "@/lib/db";
+import { queryOne } from "@/lib/db";
 
 interface Business {
   id: number;
@@ -110,6 +111,9 @@ export async function POST(request: Request) {
           session.id
         ]
       );
+
+      revalidatePath("/directory/[category]", "page");
+      revalidatePath("/business/[slug]", "page");
 
       return NextResponse.json({ business, updated: true });
     } else {
