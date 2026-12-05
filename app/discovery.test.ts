@@ -47,3 +47,14 @@ test("robots allows public routes, blocks private routes and advertises sitemap"
     assert.ok(rule.disallow?.includes(path));
   }
 });
+
+test("directory pages retain on-demand static caching for five minutes", async () => {
+  const page = await import("./directory/[category]/page");
+  assert.equal(page.revalidate, 300);
+  assert.deepEqual(await page.generateStaticParams(), []);
+});
+test("business profile pages retain on-demand static caching for five minutes", async () => {
+  const page = await import("./business/[slug]/page");
+  assert.equal(page.revalidate, 300);
+  assert.deepEqual(await page.generateStaticParams(), []);
+});
