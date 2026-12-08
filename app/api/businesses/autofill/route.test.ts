@@ -242,6 +242,30 @@ describe("POST /api/businesses/autofill", () => {
     assert.equal(connections.length, 0);
   });
 
+  test("blocked fetch logs its reason without the supplied URL query", async () => {
+    const logged = mock.method(console, "error", () => {});
+    const res = await post("http://127.0.0.1/?token=PRIVATE_QUERY");
+    assert.equal(res.status, 400);
+    assert.deepEqual(await res.json(), { error: "Invalid URL" });
+    assert.equal(logged.mock.callCount(), 1);
+    assert.deepEqual(logged.mock.calls[0].arguments, [
+      "Autofill fetch error:", { reason: "blocked", cause: undefined },
+    ]);
+  });
+
+  test("network failure logs its reason and cause message only", async () => {
+    const logged = mock.method(console, "error", () => {});
+    const failure = Object.assign(new Error("connect ECONNREFUSED"), { body: INTERNAL_HTML });
+    ipResponses.set(PUBLIC_IP, () => { throw failure; });
+    const res = await post("https://example.com/?token=PRIVATE_QUERY");
+    assert.equal(res.status, 400);
+    assert.deepEqual(await res.json(), { error: "Could not fetch website" });
+    assert.equal(logged.mock.callCount(), 1);
+    assert.deepEqual(logged.mock.calls[0].arguments, [
+      "Autofill fetch error:", { reason: "network", cause: failure.message },
+    ]);
+  });
+
   test("hostname resolving to any private address is rejected", async () => {
     mock.method(dns, "resolve4", async () => [PUBLIC_IP, "10.0.0.5"]);
     const res = await post("https://mixed.example");
@@ -399,18 +423,24 @@ describe("POST /api/businesses/autofill", () => {
 
   test("gzip body whose response errors mid-stream rejects promptly", { timeout: 5000 }, async () => {
     const gz = zlib.gzipSync(Buffer.from("<html><title>Broken</title>" + "x".repeat(10_000)));
+    const failure = new Error("ECONNRESET");
     responses.set("https://example.com/", () => ({
       status: 200,
       headers: gzipHeaders,
       body: () => {
         const r = new Readable({ read() {} });
         r.push(gz.subarray(0, gz.length >> 1));
-        setTimeout(() => r.destroy(new Error("ECONNRESET")), 20);
+        setTimeout(() => r.destroy(failure), 20);
         return r;
       },
     }));
     const started = Date.now();
-    await assert.rejects(safeFetchHtml("https://example.com/", fetchOpts(3000)), isNetworkError);
+    await assert.rejects(safeFetchHtml("https://example.com/", fetchOpts(3000)), (error: unknown) => {
+      assert.ok(error instanceof SafeFetchError);
+      assert.equal(error.reason, "network");
+      assert.equal(error.cause, failure);
+      return true;
+    });
     assert.ok(Date.now() - started < 1000, "rejected before the deadline");
   });
 

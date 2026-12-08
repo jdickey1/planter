@@ -142,8 +142,8 @@ async function readCapped(
       total += Math.min(buf.length, room);
       if (total >= maxBytes) break; // cap reached: parse what we have
     }
-  } catch {
-    throw new SafeFetchError("network"); // reset, bad encoding, or deadline
+  } catch (error) {
+    throw new SafeFetchError("network", { cause: error }); // reset, bad encoding, or deadline
   } finally {
     stream.destroy();
     decoder?.destroy();

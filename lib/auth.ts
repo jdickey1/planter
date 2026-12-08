@@ -56,6 +56,9 @@ interface SessionClaims {
 }
 
 export function createSessionToken(user: Pick<User, "id" | "session_version">): string {
+  if (typeof user.session_version !== "number") {
+    throw new Error("users.session_version column is missing; migration sql/2026-11-16-users-session-version.sql must be applied");
+  }
   const claims: SessionClaims = { id: user.id, sv: user.session_version };
   return jwt.sign(claims, AUTH_SECRET, { expiresIn: "7d" });
 }

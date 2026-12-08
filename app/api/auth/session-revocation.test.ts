@@ -164,6 +164,7 @@ let login: Handler;
 let me: () => Promise<Response>;
 let logout: () => Promise<Response>;
 let resetPassword: Handler;
+let createSessionToken: typeof import("@/lib/auth").createSessionToken;
 
 const COOKIE = "linkplanter_session";
 let ipCounter = 0;
@@ -202,6 +203,7 @@ describe("session revocation and reset tokens", () => {
     ({ GET: me } = await import("./me/route.ts"));
     ({ POST: logout } = await import("./logout/route.ts"));
     ({ POST: resetPassword } = await import("./reset-password/route.ts"));
+    ({ createSessionToken } = await import("@/lib/auth"));
   });
 
   beforeEach(async () => {
@@ -210,6 +212,7 @@ describe("session revocation and reset tokens", () => {
     locks.clear();
     waitingFor.clear();
     dbDown = false;
+    jar.clear();
     users.push({
       id: 7,
       email: "owner@example.com",
@@ -231,6 +234,36 @@ describe("session revocation and reset tokens", () => {
     const res = await meWith(token);
     assert.equal(res.status, 200);
     assert.equal((await res.json()).user.id, 7);
+  });
+
+  test("creating a session rejects a missing or nonnumeric session_version", () => {
+    for (const session_version of [undefined, null, "0"]) {
+      const user = { id: 7, session_version } as unknown as UserRow;
+      assert.throws(() => createSessionToken(user), {
+        message: /session_version column is missing; migration sql\/2026-11-16-users-session-version\.sql must be applied/,
+      });
+    }
+  });
+
+  test("login without the session_version column returns 500 and sets no cookie", async () => {
+    Reflect.deleteProperty(users[0], "session_version");
+    const logged = mock.method(console, "error", () => {});
+    try {
+      const res = await login(json("/api/auth/login", {
+        email: "owner@example.com", password: "old-password-123",
+      }));
+      assert.equal(res.status, 500);
+      assert.deepEqual(await res.json(), { error: "Something went wrong. Please try again." });
+      assert.equal(jar.has(COOKIE), false);
+      assert.equal(res.headers.has("set-cookie"), false);
+      assert.equal(logged.mock.callCount(), 1);
+      const [message, error] = logged.mock.calls[0].arguments;
+      assert.equal(message, "Login error:");
+      assert.ok(error instanceof Error);
+      assert.match(error.message, /session_version column is missing.*migration.*must be applied/);
+    } finally {
+      logged.mock.restore();
+    }
   });
 
   test("a session token copied before logout is rejected after logout", async () => {

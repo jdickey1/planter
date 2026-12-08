@@ -61,6 +61,10 @@ export async function POST(request: Request) {
       }));
     } catch (error) {
       if (error instanceof SafeFetchError) {
+        console.error("Autofill fetch error:", {
+          reason: error.reason,
+          cause: error.cause instanceof Error ? error.cause.message : undefined,
+        });
         const message = error.reason === "blocked" ? "Invalid URL" : "Could not fetch website";
         return NextResponse.json({ error: message }, { status: 400 });
       }
