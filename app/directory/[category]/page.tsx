@@ -1,71 +1,44 @@
-"use client";
-
-import { useEffect, useState } from "react";
-import { useParams } from "next/navigation";
+import { cache } from "react";
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import Link from "next/link";
+import { getCategories, getPublishedListings } from "@/lib/listings";
 
-interface Listing {
-  id: number;
-  business_id: number;
-  slug: string;
-  is_dofollow: boolean;
-  has_profile_page: boolean;
-  featured_until: string | null;
-  view_count: number;
-  business_name: string;
-  business_website_url: string;
-  business_description_short: string;
-  business_logo_url: string;
-  business_city: string;
-  business_state: string;
-  target_anchor_text: string | null;
-  industries: string[];
+export const revalidate = 300;
+// An empty list is what lets `revalidate` cache these on-demand pages;
+// without it Next renders them on every request.
+export function generateStaticParams() {
+  return [];
+}
+const readCategories = cache(getCategories);
+const readListings = cache((category: string) => getPublishedListings({ category }));
+type Props = { params: Promise<{ category: string }> };
+
+async function getCategory(category: string) {
+  const categories = await readCategories();
+  const currentCategory = categories.find(item => item.slug === category);
+  if (category !== "all" && !currentCategory) notFound();
+  return { categories, categoryName: currentCategory?.name ?? "All Businesses" };
 }
 
-interface Category {
-  slug: string;
-  name: string;
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { category } = await params;
+  const { categoryName } = await getCategory(category);
+  const title = `${categoryName} Directory | LinkPlanter`;
+  const description = `Browse ${categoryName.toLowerCase()} businesses on LinkPlanter.`;
+  const url = `/directory/${category}`;
+  return {
+    title, description,
+    alternates: { canonical: url },
+    openGraph: { title, description, url, type: "website" },
+    twitter: { card: "summary_large_image", title, description },
+  };
 }
 
-export default function DirectoryPage() {
-  const params = useParams();
-  const category = params.category as string;
-
-  const [listings, setListings] = useState<Listing[]>([]);
-  const [categories, setCategories] = useState<Category[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-
-  useEffect(() => {
-    async function loadListings() {
-      try {
-        const res = await fetch(`/api/listings?category=${category}`);
-        if (!res.ok) {
-          setError("Failed to load listings");
-          return;
-        }
-        const data = await res.json();
-        setListings(data.listings);
-        setCategories(data.categories);
-      } catch {
-        setError("Something went wrong");
-      } finally {
-        setLoading(false);
-      }
-    }
-    loadListings();
-  }, [category]);
-
-  const currentCategory = categories.find(c => c.slug === category);
-  const categoryName = currentCategory?.name || category.replace(/-/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
-
-  if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center" style={{ background: "#f8fafc" }}>
-        <div className="animate-pulse text-slate-600">Loading...</div>
-      </div>
-    );
-  }
+export default async function DirectoryPage({ params }: Props) {
+  const { category } = await params;
+  const { categories, categoryName } = await getCategory(category);
+  const listings = await readListings(category);
 
   return (
     <div className="min-h-screen" style={{ background: "#f8fafc" }}>
@@ -130,13 +103,6 @@ export default function DirectoryPage() {
           </div>
         </div>
 
-        {/* Error message */}
-        {error && (
-          <div className="mb-6 p-4 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm">
-            {error}
-          </div>
-        )}
-
         {/* Listings */}
         {listings.length === 0 ? (
           <div className="bg-white rounded-xl p-12 border border-slate-200 text-center">
@@ -158,7 +124,7 @@ export default function DirectoryPage() {
               return (
                 <div
                   key={listing.id}
-                  className={`bg-white rounded-xl p-6 border transition-all hover:shadow-md ${
+                  className={`bg-white rounded-xl p-6 border hover:shadow-md ${
                     isFeatured
                       ? "border-[#22C55E] shadow-sm"
                       : "border-slate-200"

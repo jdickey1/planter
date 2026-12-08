@@ -381,6 +381,7 @@ export default function Home() {
                 <li><a href="#why" className="text-[#cbd5e1] hover:text-white transition-colors">Why LinkPlanter</a></li>
                 <li><a href="#how" className="text-[#cbd5e1] hover:text-white transition-colors">How It Works</a></li>
                 <li><a href="#pricing" className="text-[#cbd5e1] hover:text-white transition-colors">Pricing</a></li>
+                <li><Link href="/directory/all" className="text-[#cbd5e1] hover:text-white transition-colors">Business Directory</Link></li>
               </ul>
             </div>
             <div>
